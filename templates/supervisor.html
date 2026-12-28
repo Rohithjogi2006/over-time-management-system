@@ -15,8 +15,14 @@
   <main class="container">
     <section class="page-head">
       <div><p class="eyebrow">SUPERVISOR WORKSPACE</p><h1>Overtime overview</h1><p class="muted">Review employee submissions and export the overtime register.</p></div>
-      <span class="count-chip"><strong>{{ count }}</strong><span>Total submissions</span></span>
+      <span class="count-chip"><strong>{{ pending_count }}</strong><span>Awaiting approval</span></span>
     </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
 
     <section class="panel filter-panel">
       <div class="panel-title"><div><p class="eyebrow">FILTER RECORDS</p><h2>Find submissions</h2></div><span class="subtle-tag">Date and employee</span></div>
@@ -31,8 +37,8 @@
     <section class="panel">
       <div class="panel-title"><div><p class="eyebrow">SUBMISSION REGISTER</p><h2>OT entries</h2></div><span class="count-tag">{{ rows|length }} results</span></div>
       {% if rows %}
-        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Designation</th><th>Station</th><th>Actual</th><th>OT shift</th><th>From</th><th>To</th><th>Total</th></tr></thead><tbody>
-        {% for r in rows %}<tr><td>{{ r.ot_date }}</td><td><strong>{{ r.emp_name }}</strong><small>{{ r.emp_id }}</small></td><td>{{ r.designation }}</td><td>{{ r.station or '—' }}</td><td>{{ r.actual_shift }}</td><td>{{ r.ot_shift }}</td><td>{{ r.from_time }}</td><td>{{ r.to_time }}</td><td><strong>{{ '%.2f'|format(r.total_minutes/60) }} hrs</strong></td></tr>{% endfor %}
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Designation</th><th>Station</th><th>Actual</th><th>OT shift</th><th>From</th><th>To</th><th>Total</th><th>Approval status</th><th>Action</th></tr></thead><tbody>
+        {% for r in rows %}<tr><td>{{ r.ot_date }}</td><td><strong>{{ r.emp_name }}</strong><small>{{ r.emp_id }}</small></td><td>{{ r.designation }}</td><td>{{ r.station or '—' }}</td><td>{{ r.actual_shift }}</td><td>{{ r.ot_shift }}</td><td>{{ r.from_time }}</td><td>{{ r.to_time }}</td><td><strong>{{ '%.2f'|format(r.total_minutes/60) }} hrs</strong></td><td><span class="status-pill {{ 'approved' if r.status == 'Approved' else 'pending' }}">{{ r.status }}</span></td><td>{% if r.status == 'Pending' %}<form method="post" action="{{ url_for('approve_ot', entry_id=r.id) }}" onsubmit="return confirm('Approve this overtime entry?');"><button class="primary small-button" type="submit">Approve</button></form>{% else %}<span class="muted">Approved by {{ r.approved_by or 'supervisor' }}{% if r.approved_at %}<small>{{ r.approved_at[:16].replace('T', ' ') }}</small>{% endif %}</span>{% endif %}</td></tr>{% endfor %}
         </tbody></table></div>
       {% else %}
         <div class="empty-state"><span class="empty-icon">—</span><strong>No matching entries</strong><p>Try changing the date range or employee filter.</p></div>

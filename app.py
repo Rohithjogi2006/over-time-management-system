@@ -62,7 +62,16 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id TEXT NOT NULL, ot_date TEXT NOT NULL,
             actual_shift TEXT NOT NULL, ot_shift TEXT NOT NULL, from_time TEXT NOT NULL,
             to_time TEXT NOT NULL, total_minutes INTEGER NOT NULL, created_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Pending', approved_by TEXT, approved_at TEXT,
             FOREIGN KEY(emp_id) REFERENCES employees(emp_id))""")
+        # Safe migration for databases created by earlier portal versions.
+        columns = {row[1] for row in con.execute("PRAGMA table_info(ot_entries)").fetchall()}
+        if "status" not in columns:
+            con.execute("ALTER TABLE ot_entries ADD COLUMN status TEXT NOT NULL DEFAULT 'Pending'")
+        if "approved_by" not in columns:
+            con.execute("ALTER TABLE ot_entries ADD COLUMN approved_by TEXT")
+        if "approved_at" not in columns:
+            con.execute("ALTER TABLE ot_entries ADD COLUMN approved_at TEXT")
         con.execute("CREATE INDEX IF NOT EXISTS idx_ot_date ON ot_entries(ot_date)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_ot_emp ON ot_entries(emp_id)")
 
@@ -169,19 +178,31 @@ def employee():
             start = request.form.get("from_time","")
             end = request.form.get("to_time","")
             try:
-                date.fromisoformat(ot_date)
-                if actual not in SHIFTS or ot_shift not in SHIFTS: raise ValueError()
+                parsed_date = date.fromisoformat(ot_date)
+                if parsed_date > date.today():
+                    raise ValueError("Future OT dates are not allowed.")
+                if actual not in SHIFTS or ot_shift not in SHIFTS:
+                    raise ValueError("Invalid shift.")
                 datetime.strptime(start,"%H:%M"); datetime.strptime(end,"%H:%M")
+                # Only half-hour increments are accepted (00 or 30 minutes).
+                if start[3:] not in ("00", "30") or end[3:] not in ("00", "30"):
+                    raise ValueError("Times must use 00 or 30 minutes.")
                 minutes = calc_minutes(start,end)
-                if minutes > 24*60: raise ValueError()
+                if minutes < 120 or minutes > 960:
+                    raise ValueError("OT duration must be between 2 and 16 hours.")
                 con.execute("""INSERT INTO ot_entries
-                    (emp_id,ot_date,actual_shift,ot_shift,from_time,to_time,total_minutes,created_at)
-                    VALUES (?,?,?,?,?,?,?,?)""",
+                    (emp_id,ot_date,actual_shift,ot_shift,from_time,to_time,total_minutes,created_at,status)
+                    VALUES (?,?,?,?,?,?,?,?, 'Pending')""",
                     (session["emp_id"],ot_date,actual,ot_shift,start,end,minutes,datetime.now().isoformat(timespec="seconds")))
-                flash("Overtime entry submitted successfully.", "success")
+                flash("Overtime entry submitted and sent to your supervisor for approval.", "success")
                 return redirect(url_for("employee"))
-            except Exception:
-                flash("Please check the date, shifts and time values.", "error")
+            except Exception as exc:
+                message = str(exc) if str(exc) in (
+                    "Future OT dates are not allowed.",
+                    "Times must use 00 or 30 minutes.",
+                    "OT duration must be between 2 and 16 hours.",
+                ) else "Please check the date, shifts and time values."
+                flash(message, "error")
         entries = con.execute("SELECT * FROM ot_entries WHERE emp_id=? ORDER BY ot_date DESC,id DESC LIMIT 50",
                               (session["emp_id"],)).fetchall()
     return render_template("employee.html", emp=emp, entries=entries, shifts=SHIFTS)
@@ -203,9 +224,25 @@ def supervisor():
     with db() as con:
         rows=con.execute(query,params).fetchall()
         count=con.execute("SELECT COUNT(*) n FROM ot_entries").fetchone()["n"]
+        pending_count=con.execute("SELECT COUNT(*) n FROM ot_entries WHERE status='Pending'").fetchone()["n"]
         employees=con.execute("SELECT emp_id,emp_name FROM employees ORDER BY emp_name").fetchall()
-    return render_template("supervisor.html", rows=rows, count=count, employees=employees,
+    return render_template("supervisor.html", rows=rows, count=count, pending_count=pending_count, employees=employees,
                            start=start,end=end,selected_emp=emp_id)
+
+@app.route("/supervisor/ot/<int:entry_id>/approve", methods=["POST"])
+@login_required("supervisor")
+def approve_ot(entry_id):
+    with db() as con:
+        entry = con.execute("SELECT id,status FROM ot_entries WHERE id=?", (entry_id,)).fetchone()
+        if entry is None:
+            abort(404)
+        if entry["status"] == "Pending":
+            con.execute("UPDATE ot_entries SET status='Approved', approved_by=?, approved_at=? WHERE id=? AND status='Pending'",
+                        (session["emp_id"], datetime.now().isoformat(timespec="seconds"), entry_id))
+            flash("OT entry approved successfully.", "success")
+        else:
+            flash("This OT entry has already been processed.", "error")
+    return redirect(request.referrer or url_for("supervisor"))
 
 @app.route("/supervisor/export")
 @login_required("supervisor")
@@ -227,6 +264,13 @@ def export():
     # The provided template has title rows 1-2 and headers on row 3.
     headers=[cell_str(c.value).strip().upper() for c in ws[3]]
     colmap={h:i+1 for i,h in enumerate(headers) if h}
+    if "APPROVAL STATUS" not in colmap:
+        approval_col = ws.max_column + 1
+        ws.cell(3, approval_col, "APPROVAL STATUS")
+        ws.cell(3, approval_col)._style = copy(ws.cell(3, 16)._style)
+        ws.cell(3, approval_col).alignment = Alignment(horizontal="center",vertical="center",wrap_text=True)
+        ws.column_dimensions[get_column_letter(approval_col)].width = 18
+        colmap["APPROVAL STATUS"] = approval_col
     station_col=colmap.get("STATION")
     if not station_col:
         station_col=ws.max_column+1
@@ -247,7 +291,8 @@ def export():
             "LOCATION":r["location"],"MTAR / 3RD PARTY":r["contractor"],"ACTUAL SHIFT":r["actual_shift"],
             "OT SHIFT":r["ot_shift"],"OT FROM TIME":r["from_time"],"OT TO TIME":r["to_time"],
             "TOTAL OT HRS":round(r["total_minutes"]/60,2),"REASON FOR OT":r["reason"],
-            "OT'S APPROVER (EMP. CODE)":r["approver"],"STATION":r["station"]
+            "OT'S APPROVER (EMP. CODE)":r["approver"],"STATION":r["station"],
+            "APPROVAL STATUS":r["status"]
         }
         for h,val in values.items():
             c=colmap.get(h)

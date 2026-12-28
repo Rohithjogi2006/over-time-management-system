@@ -41,11 +41,11 @@
         <span class="subtle-tag"><span class="status-dot"></span> Auto-calculated</span>
       </div>
       <form method="post" id="otForm" class="form-grid">
-        <div class="field"><label for="ot-date">OT date</label><input id="ot-date" type="date" name="ot_date" value="{{ today }}" required></div>
+        <div class="field"><label for="ot-date">OT date</label><input id="ot-date" type="date" name="ot_date" value="{{ today }}" max="{{ today }}" required></div>
         <div class="field"><label for="actual-shift">Actual shift</label><select id="actual-shift" name="actual_shift" required>{% for key, times in shifts.items() %}<option value="{{ key }}">{{ key }} · {{ times[0] }}–{{ times[1] }}</option>{% endfor %}</select></div>
         <div class="field"><label for="ot-shift">OT shift</label><select id="ot-shift" name="ot_shift" required>{% for key, times in shifts.items() %}<option value="{{ key }}">{{ key }} · {{ times[0] }}–{{ times[1] }}</option>{% endfor %}</select></div>
-        <div class="field"><label for="from_time">OT from time</label><input type="time" id="from_time" name="from_time" required></div>
-        <div class="field"><label for="to_time">OT to time</label><input type="time" id="to_time" name="to_time" required></div>
+        <div class="field"><label for="from_time">OT from time</label><select id="from_time" name="from_time" required><option value="">Select start time</option>{% for hour in range(24) %}{% for minute in (0, 30) %}{% set time_value = '%02d:%02d'|format(hour, minute) %}<option value="{{ time_value }}">{{ time_value }}</option>{% endfor %}{% endfor %}</select></div>
+        <div class="field"><label for="to_time">OT to time</label><select id="to_time" name="to_time" required><option value="">Select end time</option>{% for hour in range(24) %}{% for minute in (0, 30) %}{% set time_value = '%02d:%02d'|format(hour, minute) %}<option value="{{ time_value }}">{{ time_value }}</option>{% endfor %}{% endfor %}</select></div>
         <div class="duration-box"><span>Total overtime</span><strong id="duration" aria-live="polite">—</strong><small>Calculated from start and end time</small></div>
         <div class="form-footer"><span class="form-hint">Overnight overtime is supported.</span><button class="primary" type="submit">Submit overtime entry <span aria-hidden="true">→</span></button></div>
       </form>
@@ -57,8 +57,8 @@
         <span class="count-tag">{{ entries|length }} shown</span>
       </div>
       {% if entries %}
-        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Actual shift</th><th>OT shift</th><th>From</th><th>To</th><th>Total</th></tr></thead><tbody>
-        {% for e in entries %}<tr><td>{{ e.ot_date }}</td><td>{{ e.actual_shift }}</td><td>{{ e.ot_shift }}</td><td>{{ e.from_time }}</td><td>{{ e.to_time }}</td><td><strong>{{ '%.2f'|format(e.total_minutes/60) }} hrs</strong></td></tr>{% endfor %}
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Actual shift</th><th>OT shift</th><th>From</th><th>To</th><th>Total</th><th>Approval status</th></tr></thead><tbody>
+        {% for e in entries %}<tr><td>{{ e.ot_date }}</td><td>{{ e.actual_shift }}</td><td>{{ e.ot_shift }}</td><td>{{ e.from_time }}</td><td>{{ e.to_time }}</td><td><strong>{{ '%.2f'|format(e.total_minutes/60) }} hrs</strong></td><td><span class="status-pill {{ 'approved' if e.status == 'Approved' else 'pending' }}">{{ e.status }}</span></td></tr>{% endfor %}
         </tbody></table></div>
       {% else %}
         <div class="empty-state"><span class="empty-icon">—</span><strong>No submissions yet</strong><p>Your overtime entries will appear here after you submit them.</p></div>
@@ -78,9 +78,24 @@
       let minutes = (toHour * 60 + toMinute) - (fromHour * 60 + fromMinute);
       if (minutes <= 0) minutes += 1440;
       output.textContent = `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+      output.style.color = (minutes >= 120 && minutes <= 960) ? 'var(--success, #16835d)' : '#b42318';
     }
     document.getElementById('from_time').addEventListener('input', updateDuration);
-    document.getElementById('to_time').addEventListener('input', updateDuration);
+    document.getElementById('to_time').addEventListener('change', updateDuration);
+    document.getElementById('from_time').addEventListener('change', updateDuration);
+    document.getElementById('otForm').addEventListener('submit', function(event) {
+      const from = document.getElementById('from_time').value;
+      const to = document.getElementById('to_time').value;
+      if (!from || !to) return;
+      const [fh, fm] = from.split(':').map(Number);
+      const [th, tm] = to.split(':').map(Number);
+      let minutes = th * 60 + tm - (fh * 60 + fm);
+      if (minutes <= 0) minutes += 1440;
+      if (minutes < 120 || minutes > 960) {
+        event.preventDefault();
+        alert('OT duration must be between 2 and 16 hours.');
+      }
+    });
   </script>
 </body>
 </html>

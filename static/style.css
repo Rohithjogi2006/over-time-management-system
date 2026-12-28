@@ -87,6 +87,7 @@ td small { display: block; margin-top: 3px; color: #8b959e; font-size: 10px; }
 .login-page { min-height: 100vh; display: grid; place-items: center; padding: 35px 20px; background: #f7f8fa; }
 .login-shell { width: min(960px, 100%); display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: clamp(30px, 7vw, 75px); }
 .login-intro { padding: 20px 0; }
+.home-hero-image { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 14px; border: 1px solid #20242a; background: #080808; margin: 24px 0 22px; }
 .login-intro .brand-lockup { margin-bottom: 58px; }
 .login-intro h1 { margin-top: 14px; font-size: clamp(38px, 5vw, 52px); line-height: 1.08; letter-spacing: -1.8px; }
 .intro-copy { max-width: 330px; margin: 17px 0 25px; color: #78838e; font-size: 14px; line-height: 1.7; }
@@ -131,3 +132,9 @@ td small { display: block; margin-top: 3px; color: #8b959e; font-size: 10px; }
   .login-card { padding: 22px 18px; }
   .login-footer { margin-top: 0; }
 }
+
+/* OT approval workflow */
+.status-pill { display:inline-flex; align-items:center; padding:5px 9px; border-radius:999px; font-size:12px; font-weight:650; white-space:nowrap; }
+.status-pill.pending { color:#8a4b08; background:#fff3d6; }
+.status-pill.approved { color:#176b4b; background:#dcf5e9; }
+.small-button { padding:8px 12px; font-size:12px; min-height:unset; }

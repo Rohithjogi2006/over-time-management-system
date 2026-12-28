@@ -86,4 +86,10 @@ If you change the accounts or passwords, update the workbook and redeploy/restar
 your hosting platform. The current workbook uses the shared password requested by the user.
 A shared/plain-text password is not recommended for production; use individual accounts and
 hashed passwords or company SSO before exposing employee data publicly.
-"# over-time-management-system" 
+
+
+## Supervisor OT approval workflow
+
+Every new employee OT submission is saved with **Pending** status. A supervisor must sign in and click **Approve** for each entry. Approval is restricted to supervisor sessions and is recorded with the supervisor ID and approval timestamp. Employees can see the current approval status in their recent submissions. The Excel export includes the approval status.
+
+When deploying, keep the SQLite database on persistent storage and back it up before replacing application files. Existing database records are migrated automatically and are marked Pending if they do not already have an approval status.
