@@ -173,7 +173,8 @@ def employee():
         emp = con.execute("SELECT * FROM employees WHERE emp_id=?", (session["emp_id"],)).fetchone()
         if request.method == "POST":
             ot_date = request.form.get("ot_date","")
-            actual = request.form.get("actual_shift","")
+            week_off = request.form.get("week_off") == "1"
+            actual = "Week Off" if week_off else request.form.get("actual_shift","")
             ot_shift = request.form.get("ot_shift","")
             start = request.form.get("from_time","")
             end = request.form.get("to_time","")
@@ -181,7 +182,7 @@ def employee():
                 parsed_date = date.fromisoformat(ot_date)
                 if parsed_date > date.today():
                     raise ValueError("Future OT dates are not allowed.")
-                if actual not in SHIFTS or ot_shift not in SHIFTS:
+                if (not week_off and actual not in SHIFTS) or ot_shift not in SHIFTS:
                     raise ValueError("Invalid shift.")
                 datetime.strptime(start,"%H:%M"); datetime.strptime(end,"%H:%M")
                 # Only half-hour increments are accepted (00 or 30 minutes).
@@ -195,7 +196,7 @@ def employee():
                     VALUES (?,?,?,?,?,?,?,?, 'Pending')""",
                     (session["emp_id"],ot_date,actual,ot_shift,start,end,minutes,datetime.now().isoformat(timespec="seconds")))
                 flash("Overtime entry submitted and sent to your supervisor for approval.", "success")
-                return redirect(url_for("employee"))
+                return redirect(url_for("employee", month=ot_date[:7]))
             except Exception as exc:
                 message = str(exc) if str(exc) in (
                     "Future OT dates are not allowed.",
@@ -205,7 +206,25 @@ def employee():
                 flash(message, "error")
         entries = con.execute("SELECT * FROM ot_entries WHERE emp_id=? ORDER BY ot_date DESC,id DESC LIMIT 50",
                               (session["emp_id"],)).fetchall()
-    return render_template("employee.html", emp=emp, entries=entries, shifts=SHIFTS)
+    month = request.args.get("month", "")
+    try:
+        first = datetime.strptime(month, "%Y-%m").date()
+    except ValueError:
+        first = date.today().replace(day=1)
+    month = first.strftime("%Y-%m")
+    with db() as con:
+        # Full month, independent of the 50-row history above.
+        rows = con.execute("""SELECT ot_date, status, total_minutes FROM ot_entries
+            WHERE emp_id=? AND substr(ot_date,1,7)=?""", (session["emp_id"], month)).fetchall()
+    days = [0] * calendar.monthrange(first.year, first.month)[1]
+    for r in rows:
+        days[int(r["ot_date"][8:10]) - 1] += r["total_minutes"]
+    total = sum(days)
+    approved = sum(r["total_minutes"] for r in rows if r["status"] == "Approved")
+    summary = {"month": month, "label": first.strftime("%B %Y"), "total": total / 60,
+               "approved": approved / 60, "pending": (total - approved) / 60,
+               "days": [m / 60 for m in days], "peak": max(days) / 60 or 1}
+    return render_template("employee.html", emp=emp, entries=entries, shifts=SHIFTS, summary=summary)
 
 @app.route("/supervisor")
 @login_required("supervisor")
