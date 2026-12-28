@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OT Portal | Sign in</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-intro">
+      <div class="brand-lockup"><span class="brand-mark">OT</span><span>OT Management</span></div>
+      <p class="eyebrow">MTAR TECHNOLOGIES · EOU</p>
+      <h1>Overtime,<br>made simpler.</h1>
+      <p class="intro-copy">A single place to submit overtime details and review team records.</p>
+      <div class="intro-note"><span class="status-dot"></span> Employee and supervisor access</div>
+    </section>
+
+    <section class="login-card">
+      <div class="login-heading">
+        <p class="eyebrow">WELCOME</p>
+        <h2>Sign in to continue</h2>
+        <p class="muted">Choose the access type that applies to you.</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" class="auth-form">
+        <input type="hidden" name="mode" value="employee">
+        <div class="section-label">EMPLOYEE ACCESS</div>
+        <label for="employee-id">Employee ID</label>
+        <input id="employee-id" name="emp_id" autocomplete="username" placeholder="Enter your employee ID" required>
+        <button class="primary full" type="submit">Continue as employee <span aria-hidden="true">→</span></button>
+      </form>
+
+      <div class="divider"><span>OR</span></div>
+
+      <form method="post" class="auth-form">
+        <input type="hidden" name="mode" value="supervisor">
+        <div class="section-label">SUPERVISOR ACCESS</div>
+        <label for="supervisor-id">Supervisor employee ID</label>
+        <input id="supervisor-id" name="emp_id" autocomplete="username" placeholder="Enter supervisor ID" required>
+        <label for="supervisor-password">Password</label>
+        <input id="supervisor-password" type="password" name="password" autocomplete="current-password" placeholder="Enter password" required>
+        <button class="secondary full" type="submit">Sign in as supervisor <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="security-note">Employee access currently uses Employee ID only. Use stronger identity verification before deploying on a public network.</p>
+    </section>
+    <footer class="login-footer">OT Management Portal <span>·</span> Internal operations</footer>
+  </main>
+</body>
+</html>

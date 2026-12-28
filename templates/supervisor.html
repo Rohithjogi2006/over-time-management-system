@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supervisor Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-lockup" href="#" aria-label="OT Management Portal home"><span class="brand-mark small">OT</span><span>OT Management</span></a>
+    <div class="topbar-right"><span class="role-label">SUPERVISOR</span><a class="logout-link" href="{{ url_for('logout') }}">Log out <span aria-hidden="true">↗</span></a></div>
+  </header>
+
+  <main class="container">
+    <section class="page-head">
+      <div><p class="eyebrow">SUPERVISOR WORKSPACE</p><h1>Overtime overview</h1><p class="muted">Review employee submissions and export the overtime register.</p></div>
+      <span class="count-chip"><strong>{{ count }}</strong><span>Total submissions</span></span>
+    </section>
+
+    <section class="panel filter-panel">
+      <div class="panel-title"><div><p class="eyebrow">FILTER RECORDS</p><h2>Find submissions</h2></div><span class="subtle-tag">Date and employee</span></div>
+      <form method="get" class="filter-grid">
+        <div class="field"><label for="start-date">From date</label><input id="start-date" type="date" name="start" value="{{ start }}"></div>
+        <div class="field"><label for="end-date">To date</label><input id="end-date" type="date" name="end" value="{{ end }}"></div>
+        <div class="field"><label for="employee-filter">Employee</label><select id="employee-filter" name="emp_id"><option value="">All employees</option>{% for e in employees %}<option value="{{ e.emp_id }}" {% if selected_emp == e.emp_id %}selected{% endif %}>{{ e.emp_name }} ({{ e.emp_id }})</option>{% endfor %}</select></div>
+        <div class="filter-actions"><button class="secondary" type="submit">Apply filters</button><a class="primary button" href="{{ url_for('export', start=start, end=end, emp_id=selected_emp) }}">Download Excel <span aria-hidden="true">↓</span></a></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title"><div><p class="eyebrow">SUBMISSION REGISTER</p><h2>OT entries</h2></div><span class="count-tag">{{ rows|length }} results</span></div>
+      {% if rows %}
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Designation</th><th>Station</th><th>Actual</th><th>OT shift</th><th>From</th><th>To</th><th>Total</th></tr></thead><tbody>
+        {% for r in rows %}<tr><td>{{ r.ot_date }}</td><td><strong>{{ r.emp_name }}</strong><small>{{ r.emp_id }}</small></td><td>{{ r.designation }}</td><td>{{ r.station or '—' }}</td><td>{{ r.actual_shift }}</td><td>{{ r.ot_shift }}</td><td>{{ r.from_time }}</td><td>{{ r.to_time }}</td><td><strong>{{ '%.2f'|format(r.total_minutes/60) }} hrs</strong></td></tr>{% endfor %}
+        </tbody></table></div>
+      {% else %}
+        <div class="empty-state"><span class="empty-icon">—</span><strong>No matching entries</strong><p>Try changing the date range or employee filter.</p></div>
+      {% endif %}
+    </section>
+    <footer class="page-footer">OT Management Portal <span>·</span> Supervisor workspace</footer>
+  </main>
+</body>
+</html>
